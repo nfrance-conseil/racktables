@@ -67,7 +67,7 @@ jobs:
           persist-credentials: false
       - name: Build and start
         run: |
-          ./docker/make-secrets.sh > /dev/null
+          ./docker/make-env.sh > /dev/null
           docker compose up -d --build --wait
       - name: Smoke test
         run: |

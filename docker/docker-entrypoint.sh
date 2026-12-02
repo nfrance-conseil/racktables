@@ -23,6 +23,9 @@ else
 	rm -f "$conf"
 fi
 
+# Write secret.php from the RT_* variables on first start (kept afterwards).
+php /usr/local/share/racktables/make-config.php
+
 # Create the database schema and the administrator account on first start.
 php /usr/local/share/racktables/init-db.php
 

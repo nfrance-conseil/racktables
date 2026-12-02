@@ -54,11 +54,14 @@ RUN set -eux; \
 COPY --chown=root:root wwwroot /var/www/racktables/wwwroot
 COPY --chown=root:root gateways /var/www/racktables/gateways
 COPY --chown=root:root plugins /var/www/racktables/plugins
-COPY --chown=root:root docker/secret.php /var/www/racktables/wwwroot/inc/secret.php
 COPY --chown=root:root --chmod=0755 docker/docker-entrypoint.sh /usr/local/bin/racktables-entrypoint
-COPY --chown=root:root docker/init-db.php /usr/local/share/racktables/init-db.php
+COPY --chown=root:root docker/make-config.php docker/init-db.php /usr/local/share/racktables/
+# secret.php is generated from the environment on the first start, into the
+# volume mounted on /etc/racktables (see docker/make-config.php).
 RUN set -eux; \
 	chmod -R a=rX /var/www/racktables; \
+	ln -s /etc/racktables/secret.php /var/www/racktables/wwwroot/inc/secret.php; \
+	install -d -o www-data -g www-data -m 0700 /etc/racktables; \
 	rm -rf /var/www/html
 
 USER www-data

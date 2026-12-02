@@ -1,11 +1,12 @@
 # RackTables with MariaDB. See README.md, section "Docker deployment".
 #
-#   ./docker/make-secrets.sh   # once: random passwords in ./secrets/
+#   ./docker/make-env.sh       # once: .env with random passwords
 #   docker compose up -d --build
 #
-# The web interface listens on http://127.0.0.1:8080/ (RT_HTTP_BIND and
-# RT_HTTP_PORT change that). Put an HTTPS reverse proxy in front of it: the
-# passwords and the session cookie must not travel in clear text.
+# All the settings are in .env (see .env.example). The web interface listens
+# on http://127.0.0.1:8080/ (RT_HTTP_BIND and RT_HTTP_PORT change that). Put
+# an HTTPS reverse proxy in front of it: the passwords and the session cookie
+# must not travel in clear text.
 
 name: racktables
 
@@ -17,14 +18,12 @@ services:
       - --character-set-server=utf8mb3
       - --collation-server=utf8mb3_general_ci
     environment:
-      MARIADB_DATABASE: racktables
-      MARIADB_USER: racktables
-      MARIADB_PASSWORD_FILE: /run/secrets/db_password
-      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+      MARIADB_DATABASE: ${RT_DB_NAME:-racktables}
+      MARIADB_USER: ${RT_DB_USER:-racktables}
+      MARIADB_PASSWORD: ${RT_DB_PASSWORD:?run ./docker/make-env.sh}
+      # root is not needed, the account above owns the database
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
       MARIADB_AUTO_UPGRADE: "1"
-    secrets:
-      - db_password
-      - db_root_password
     volumes:
       - db-data:/var/lib/mysql
     networks:
@@ -45,17 +44,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # RT_* settings, see .env.example and docker/make-config.php.
+    env_file: .env
     environment:
       RT_DB_HOST: db
-      RT_DB_NAME: racktables
-      RT_DB_USER: racktables
-      RT_DB_PASSWORD_FILE: /run/secrets/db_password
-      RT_ADMIN_PASSWORD_FILE: /run/secrets/admin_password
-      # Address(es) of the reverse proxy, see docker/docker-entrypoint.sh.
-      RT_TRUSTED_PROXIES: ${RT_TRUSTED_PROXIES:-}
-    secrets:
-      - db_password
-      - admin_password
+    volumes:
+      # secret.php, generated on the first start
+      - rt-config:/etc/racktables
     ports:
       - "${RT_HTTP_BIND:-127.0.0.1}:${RT_HTTP_PORT:-8080}:8080"
     networks:
@@ -71,16 +66,9 @@ services:
     security_opt:
       - no-new-privileges:true
 
-secrets:
-  db_password:
-    file: ./secrets/db_password.txt
-  db_root_password:
-    file: ./secrets/db_root_password.txt
-  admin_password:
-    file: ./secrets/admin_password.txt
-
 volumes:
   db-data:
+  rt-config:
 
 networks:
   backend:

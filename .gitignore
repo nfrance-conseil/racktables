@@ -12,4 +12,5 @@ tests/.phpunit.result.cache
 Session.vim
 .netrwhist
 *~
+/.env
 /secrets/

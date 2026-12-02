@@ -1,6 +1,7 @@
 .git
 .github
 .idea
+.env
 secrets
 tests
 compose.yaml

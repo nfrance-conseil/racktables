@@ -9,12 +9,12 @@ The repository provides a container image (`Dockerfile`) and a Compose file
 (`compose.yaml`) that run RackTables with MariaDB:
 
 ```
-./docker/make-secrets.sh        # once: random passwords in ./secrets/
+./docker/make-env.sh            # once: .env with random passwords
 docker compose up -d --build
 ```
 
-Then log in at http://127.0.0.1:8080/ as `admin`, with the password stored
-in `secrets/admin_password.txt`. On its first start the application container
+Then log in at http://127.0.0.1:8080/ as `admin`, with the password
+`RT_ADMIN_PASSWORD` of `.env`. On its first start the application container
 creates the database schema and the administrator account.
 
 * Images: the Docker Official Images `php:8.5-apache-trixie` and
@@ -22,20 +22,30 @@ creates the database schema and the administrator account.
   Rebuild regularly (`docker compose build --pull && docker compose up -d`).
 * Hardening: the application runs as `www-data` on port 8080 with a read-only
   root filesystem, no Linux capabilities and `no-new-privileges`; the database
-  is only reachable from an internal network; the passwords are Docker
-  secrets; only `index.php` and static files are served; PHP runs with the
-  production settings (no error display, no `allow_url_fopen`...).
+  is only reachable from an internal network; only `index.php` and static
+  files are served; PHP runs with the production settings (no error display, no `allow_url_fopen`...).
 * HTTPS: the passwords and the session cookie must not travel in clear text,
   put an HTTPS reverse proxy in front of the container. Set `RT_TRUSTED_PROXIES` to the address of
   the proxy so that the client addresses (login throttling) and the HTTPS
   scheme (HSTS, Secure cookie) are taken from `X-Forwarded-For` and
   `X-Forwarded-Proto`. `RT_HTTP_BIND` and `RT_HTTP_PORT` set the published
   address and port (default `127.0.0.1:8080`).
-* Configuration: the database settings come from `RT_DB_*` variables (see
-  `docker/secret.php`). Other `secret.php` settings (LDAP, SAML...) go to a
-  file mounted as `/etc/racktables/secret.php`.
-* Upgrades: back the `db-data` volume up, deploy the new image, then open
-  `index.php?module=upgrade` as `admin`.
+* Configuration: all the settings are in `.env` (database, authentication,
+  LDAP, SAML..., see `.env.example`). On its first start the application
+  container generates `secret.php` from them into the `rt-config` volume
+  (`/etc/racktables/secret.php`), and keeps it afterwards. To apply a later
+  change of `.env`, remove it (`docker compose exec app rm
+  /etc/racktables/secret.php`) and restart the container
+  (`docker compose restart app`); the container log warns when the file
+  differs from `.env`. `RT_ADMIN_PASSWORD` only serves to create the
+  administrator account in an empty database.
+* Existing database: start the database alone (`docker compose up -d --wait
+  db`), import the dump (remove the `DEFINER=` clauses of the views first):
+  `docker compose exec -T db sh -c 'mariadb -u "$MARIADB_USER"
+  -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' < dump.sql`, then start
+  everything and open `index.php?module=upgrade` as `admin`.
+* Upgrades: back the `db-data` and `rt-config` volumes up, deploy the new
+  image, then open `index.php?module=upgrade` as `admin`.
 * The image does not include the Perl modules needed by the gateways (live
   device queries through telnet/ssh).
 
